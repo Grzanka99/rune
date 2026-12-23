@@ -74,6 +74,23 @@ pub struct WaylandOutputSnapshot {
     pub refresh_millihertz: i32,
 }
 
+/// How bright the screen behind a window gets, as the compositor reports it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WaylandDisplayLevels {
+    /// The brightest the screen shows, in nits.
+    pub peak_nits: f32,
+    /// Reference (SDR) white, in nits.
+    pub white_nits: f32,
+}
+
+impl WaylandDisplayLevels {
+    /// How many times brighter than reference white the screen gets; `1.0` in SDR.
+    #[must_use]
+    pub fn headroom(self) -> f32 {
+        (self.peak_nits / self.white_nits).max(1.0)
+    }
+}
+
 /// Wayland-specific window creation options stored in [`WindowAttributes::wayland`].
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct WaylandWindowAttributes {
@@ -159,6 +176,17 @@ pub trait WindowExtWayland {
     fn wayland_wm_state_info(&self) -> Option<WaylandWmState>;
     /// Returns the most recently active entered pointer's surface-local position on Wayland.
     fn wayland_pointer_position(&self) -> Option<(f64, f64)>;
+
+    /// Returns the levels of the screen behind this window, or `None` until the compositor reports
+    /// them or when it has no `wp_color_manager_v1`. [`WindowEvent::ScreenChanged`] follows a change.
+    ///
+    /// [`WindowEvent::ScreenChanged`]: crate::event::WindowEvent::ScreenChanged
+    fn wayland_display_levels(&self) -> Option<WaylandDisplayLevels>;
+
+    /// Returns a switch that tags the window's surface as linear sRGB with `1.0` at the screen's
+    /// reference white (`true`), or removes the tag (`false`), from the next commit on. `None` when
+    /// the compositor can't describe that. Nothing else may own the surface's colours while tagged.
+    fn wayland_linear_tagger(&self) -> Option<Box<dyn Fn(bool) + Send + Sync>>;
 }
 
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android", target_os = "redox")), any(feature = "wayland", feature = "wayland-core")))]
@@ -255,6 +283,20 @@ impl WindowExtWayland for Window {
     }
     fn wayland_pointer_position(&self) -> Option<(f64, f64)> {
         if_wayland!(as_wayland_window(self).and_then(WaylandWindow::wayland_pointer_position), else None)
+    }
+
+    fn wayland_display_levels(&self) -> Option<WaylandDisplayLevels> {
+        #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android", target_os = "redox")), feature = "wayland-full"))]
+        { as_wayland_window(self).and_then(WaylandWindow::display_levels) }
+        #[cfg(not(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android", target_os = "redox")), feature = "wayland-full")))]
+        { None }
+    }
+
+    fn wayland_linear_tagger(&self) -> Option<Box<dyn Fn(bool) + Send + Sync>> {
+        #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android", target_os = "redox")), feature = "wayland-full"))]
+        { as_wayland_window(self).and_then(WaylandWindow::linear_tagger) }
+        #[cfg(not(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android", target_os = "redox")), feature = "wayland-full")))]
+        { None }
     }
 }
 

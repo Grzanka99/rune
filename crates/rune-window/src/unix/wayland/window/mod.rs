@@ -31,6 +31,8 @@ use crate::event_loop::OsError;
 use crate::event_loop::{ExternalError, NotSupportedError};
 use crate::icon::Icon;
 use crate::monitor::{MonitorHandle, MonitorNativeId};
+#[cfg(feature = "wayland-full")]
+use crate::platform::wayland::WaylandDisplayLevels;
 use crate::unix::poll_loop::WakePipe;
 use crate::window::{
     AsyncRequestSerial, CursorGrabMode, Fullscreen, ImePurpose, ResizeDirection, Theme,
@@ -93,6 +95,24 @@ impl WaylandWindow {
 
     pub(crate) fn wayland_surface_protocol_id(&self) -> u32 {
         self.state.lock().unwrap().wl_surface.id().protocol_id()
+    }
+
+    #[cfg(feature = "wayland-full")]
+    pub(crate) fn display_levels(&self) -> Option<WaylandDisplayLevels> {
+        self.state.lock().unwrap().color.as_ref()?.levels
+    }
+
+    #[cfg(feature = "wayland-full")]
+    pub(crate) fn linear_tagger(&self) -> Option<Box<dyn Fn(bool) + Send + Sync>> {
+        self.state.lock().unwrap().color.as_ref()?;
+        let state = Arc::downgrade(&self.state);
+        Some(Box::new(move |on| {
+            let Some(state) = state.upgrade() else { return };
+            let mut st = state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(color) = st.color.as_mut() {
+                color.set_linear(on);
+            }
+        }))
     }
 
     pub(crate) fn wayland_connection(&self) -> Connection {

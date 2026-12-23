@@ -172,7 +172,7 @@ impl Host {
                 }
                 .map_err(|e| e.to_string());
             }
-            instance.create_surface(window.clone()).map_err(|e| e.to_string())
+            crate::window::displays::edr::create_window_surface(instance, &window, wide_color)
         };
         let params = SurfaceParams { srgb_blend, frame_callback_paced, wide_color, wide_color_blend, wide_color_depth, vsync, present_mode, retain_large_damage, frame_latency, prewarm_effects, prewarm_shaders: &prewarm_shaders };
         let setup_surface = |gpu: &Gpu, surface: &rune_gpu::Surface<'_>, prewarmed: Option<Renderer>| -> Result<_, SurfaceSetupError> {

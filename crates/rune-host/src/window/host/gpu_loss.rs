@@ -300,7 +300,7 @@ impl Host {
                 Err(err) => Err(err),
             }
             #[cfg(not(target_os = "windows"))]
-            gpu.instance.create_surface(window.clone()).map_err(|e| e.to_string())
+            crate::window::displays::edr::create_window_surface(&gpu.instance, &window, self.wide_color)
         };
         let surface = match surface_res {
             Ok(s) => s,

@@ -74,9 +74,9 @@ fn wl_argument_and_array_abi_layout() {
 #[test]
 fn all_static_wl_interface_tables_are_consistent() {
     #[cfg(all(feature = "wayland", feature = "kde-blur"))]
-    assert_eq!(ALL_INTERFACES.len(), 93);
+    assert_eq!(ALL_INTERFACES.len(), 102);
     #[cfg(all(feature = "wayland", not(feature = "kde-blur")))]
-    assert_eq!(ALL_INTERFACES.len(), 91);
+    assert_eq!(ALL_INTERFACES.len(), 100);
     #[cfg(not(feature = "wayland"))]
     assert_eq!(ALL_INTERFACES.len(), 38);
     for iface in ALL_INTERFACES {

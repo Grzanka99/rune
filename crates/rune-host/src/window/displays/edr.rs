@@ -116,7 +116,9 @@ impl EdrSample {
 ///   iOS 16+) in `platform::ios::view::step`.
 /// - **Windows**: derived from `wgpu::Surface::display_hdr_info` DXGI luminance while HDR output
 ///   is active, or [`EdrHeadroom::SDR`] when SDR output is active.
-/// - **Wayland / X11 / Android**: queries `wgpu::Surface::display_hdr_info` and falls back
+/// - **Wayland**: the peak over reference white that `wp_color_management_v1` reports for the
+///   screen behind the window, else as X11.
+/// - **X11 / Android**: queries `wgpu::Surface::display_hdr_info` and falls back
 ///   explicitly to [`EdrHeadroom::SDR`] whenever a live surface reports no verified HDR info;
 ///   never synthesizes `> 1.0` headroom when unverified.
 /// - **Web (`wasm32`) / headless**: reports [`EdrHeadroom::SDR`] unless explicitly overridden via
@@ -249,6 +251,26 @@ impl EdrWatch {
     SilentUpdate(EdrHeadroom),
 }
 
+/// Creates `window`'s GPU surface. On Wayland a wide-color one is tagged by the window, so that `1.0`
+/// is the screen's reference white.
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
+#[doc(hidden)] pub fn create_window_surface(
+    instance: &rune_gpu::Instance,
+    window: &std::sync::Arc<winit::window::Window>,
+    wide_color: bool,
+) -> Result<rune_gpu::Surface<'static>, String> {
+    let surface = instance.create_surface(window.clone()).map_err(|e| e.to_string())?;
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+    if wide_color {
+        use winit::platform::wayland::WindowExtWayland;
+        if let Some(tagger) = window.wayland_linear_tagger() {
+            let _ = rune_gpu::set_surface_linear_tagger(&surface, tagger);
+        }
+    }
+    let _ = wide_color;
+    Ok(surface)
+}
+
 /// Reads verified per-window EDR headroom without inventing `> 1.0` values on platforms whose
 /// backend has not reported HDR luminance or headroom metadata.
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
@@ -273,6 +295,14 @@ fn query_window_edr(
     #[cfg(not(target_os = "macos"))]
     {
         let _ = allow_main_fallback;
+        #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+        {
+            use winit::platform::wayland::WindowExtWayland;
+            if let Some(levels) = win.and_then(|w| w.window.wayland_display_levels()) {
+                let h = levels.headroom();
+                return EdrSample::Reported(EdrHeadroom::new(h, h, None));
+            }
+        }
         let sample =
             win.and_then(|w| w.surface.as_ref())
                 .zip(gpu)

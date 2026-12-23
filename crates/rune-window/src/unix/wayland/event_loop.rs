@@ -222,6 +222,8 @@ impl ActiveLoopBackend for WaylandActiveLoop {
             icon_manager: state.toplevel_icon_manager.clone(),
             #[cfg(feature = "wayland-full")]
             toplevel_icon: None,
+            #[cfg(feature = "wayland-full")]
+            color: state.color_manager.as_ref().and_then(|m| m.watch(&wl_surface, &self.qh, window_id)),
             size: initial_size,
             floating_size: initial_size,
             min_inner_size: attrs.min_inner_size.map(|s| s.to_logical::<u32>(1.0)),
@@ -437,6 +439,15 @@ impl WaylandEventLoopCore {
         event_queue
             .roundtrip(&mut state)
             .map_err(|e| EventLoopError::Os(OsError::new(format!("Wayland roundtrip failed: {e}"))))?;
+
+        // The colour manager lists its features in the second; the third readies its description of
+        // linear light, so that the first window can use it.
+        #[cfg(feature = "wayland-full")]
+        if state.color_manager.is_some() {
+            event_queue
+                .roundtrip(&mut state)
+                .map_err(|e| EventLoopError::Os(OsError::new(format!("Wayland roundtrip failed: {e}"))))?;
+        }
 
         if state.compositor.is_none() || state.xdg_wm_base.is_none() {
             return Err(EventLoopError::Os(OsError::new(

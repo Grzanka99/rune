@@ -25,7 +25,7 @@ pub use self::policy::{
 pub(crate) use self::policy::{ActiveSwapchainConfig, acquire_requires_recreate, compute_swapchain_extent, present_requires_recreate, resolve_swapchain_view_formats};
 use self::policy::{
     acquired_image_layout, mark_presented_image, normalize_suboptimal, plan_swapchain_create,
-    take_presented_image,
+    take_presented_image, takes_window_tag,
 };
 
 pub(crate) struct BinarySemSlot {
@@ -385,6 +385,15 @@ impl VulkanSwapchain {
             return Ok(None);
         };
         let (extent, vk_format) = (plan.create_info.image_extent, plan.create_info.image_format);
+        let tagger = surface_handle.linear_tagger.get();
+        let self_tagged = tagger.is_some()
+            && takes_window_tag(plan.create_info.image_format, plan.create_info.image_color_space, &formats);
+        if self_tagged {
+            plan.create_info.image_color_space = vk::ColorSpaceKHR::PASS_THROUGH_EXT;
+        } else if let Some(tag) = tagger {
+            // A `wl_surface` has one colour owner, and the driver is about to become it.
+            tag(false);
+        }
         let mut format_list = vk::ImageFormatListCreateInfo::default();
         if let Some(vf) = &plan.view_formats {
             format_list.view_format_count = vf.len() as u32;
@@ -443,6 +452,10 @@ impl VulkanSwapchain {
         let final_views = core::mem::take(&mut guard.views);
         guard.semaphores.clear();
         drop(guard);
+        // Only now has the driver let go of the colours of the swapchain before this one.
+        if self_tagged && let Some(tag) = tagger {
+            tag(true);
+        }
 
         let image_layouts = Mutex::new(vec![vk::ImageLayout::UNDEFINED; images.len()]);
         Ok(Some(Self {

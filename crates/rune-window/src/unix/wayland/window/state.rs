@@ -37,6 +37,8 @@ use crate::window::{CursorGrabMode, ImePurpose};
 use crate::window::{Theme, WindowButtons, WindowId};
 
 #[cfg(feature = "wayland-full")]
+#[cfg(feature = "wayland-full")]
+use super::super::color::WindowColor;
 use super::super::icon::ToplevelIcon;
 use super::super::state::WaylandState;
 
@@ -159,6 +161,8 @@ pub(crate) struct WaylandWindowState {
     pub(crate) icon_manager: Option<XdgToplevelIconManagerV1>,
     #[cfg(feature = "wayland-full")]
     pub(crate) toplevel_icon: Option<ToplevelIcon>,
+    #[cfg(feature = "wayland-full")]
+    pub(crate) color: Option<WindowColor>,
 
     pub(crate) size: LogicalSize<u32>,
     pub(crate) floating_size: LogicalSize<u32>,
@@ -498,6 +502,9 @@ impl WaylandWindowState {
         #[cfg(feature = "wayland-full")]
         {
             self.toplevel_icon = None;
+            if let Some(color) = self.color.take() {
+                color.destroy();
+            }
         }
         self.xdg_toplevel.destroy();
         self.xdg_surface.destroy();

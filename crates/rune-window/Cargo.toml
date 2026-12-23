@@ -24,7 +24,7 @@ windows = ["dep:rune-win32"]
 # `relative-pointer-unstable-v1`). Implies `wayland-core` and `wayland-full`.
 wayland = ["wayland-core", "wayland-full"]
 # Minimal Wayland backend backed by `rune-wayland/wayland-core` (8 core desktop protocols / 38
-# interfaces); omits the 6 extended protocols gated behind `wayland-full`.
+# interfaces); omits the 7 extended protocols gated behind `wayland-full`.
 wayland-core = ["dep:rune-wayland", "rune-wayland/wayland-core"]
 # Additive extended Wayland protocol support (implies `rune-wayland/wayland`). Enabled by `wayland`;
 # omit by selecting `wayland-core` alone for minimal Linux builds.

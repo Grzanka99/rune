@@ -1,0 +1,1 @@
+- **HDR on Wayland.** `Cx::edr_headroom` now reports the screen's real headroom on compositors with `wp_color_management_v1`, and follows the window between screens. `App::wide_color` windows tag their surface themselves, with `1.0` at the screen's reference white, so SDR content is no longer dim on an HDR desktop.

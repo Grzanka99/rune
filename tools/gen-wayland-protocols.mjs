@@ -47,6 +47,12 @@ const BUCKETS = {
   ],
   dmabuf: ["zwp_linux_dmabuf_v1", "zwp_linux_buffer_params_v1", "zwp_linux_dmabuf_feedback_v1"],
   cursor: ["wp_cursor_shape_manager_v1", "wp_cursor_shape_device_v1"],
+  color: [
+    "wp_color_manager_v1", "wp_color_management_output_v1",
+    "wp_color_management_surface_v1", "wp_color_management_surface_feedback_v1",
+    "wp_image_description_creator_icc_v1", "wp_image_description_creator_params_v1",
+    "wp_image_description_v1", "wp_image_description_info_v1", "wp_image_description_reference_v1",
+  ],
   pointer: [
     "wp_pointer_warp_v1",
     "zwp_pointer_constraints_v1", "zwp_locked_pointer_v1", "zwp_confined_pointer_v1",
@@ -77,7 +83,7 @@ const BUCKETS = {
 };
 
 // 8 core desktop protocols (38 interfaces) enabled by `rune-wayland`'s `wayland-core` feature.
-// The remaining 22 protocols (55 interfaces) in `TARGET_XMLS` are gated behind `wayland`.
+// The remaining 23 protocols (64 interfaces) in `TARGET_XMLS` are gated behind `wayland`.
 const CORE_PROTOCOLS = new Set([
   "wayland.xml",
   "xdg-shell.xml",
@@ -103,6 +109,7 @@ const TARGET_XMLS = [
   "xdg-toplevel-icon-v1.xml",
   "cursor-shape-v1.xml",
   "fractional-scale-v1.xml",
+  "color-management-v1.xml",
   "pointer-warp-v1.xml",
   "single-pixel-buffer-v1.xml",
   "ext-background-effect-v1.xml",

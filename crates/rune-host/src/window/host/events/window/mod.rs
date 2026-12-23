@@ -468,6 +468,8 @@ impl Host {
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 self.on_scale_factor_changed(event_loop, scale_factor)
             }
+            #[cfg(target_os = "linux")]
+            WindowEvent::ScreenChanged => self.note_edr_screen_change(),
             WindowEvent::ThemeChanged(theme) => self.on_theme_changed(theme),
             WindowEvent::ModifiersChanged(m) => self.on_modifiers_changed(m),
             WindowEvent::Focused(focused) => self.on_focus(focused),

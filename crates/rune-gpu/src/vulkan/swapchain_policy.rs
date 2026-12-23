@@ -352,6 +352,19 @@ pub(super) struct SwapchainCreatePlan {
     pub(super) allows_preserving: bool,
 }
 
+/// Whether the window can describe a swapchain's linear light in place of the driver: only when the
+/// driver can also present `format` untagged.
+pub(super) fn takes_window_tag(
+    format: vk::Format,
+    color_space: vk::ColorSpaceKHR,
+    formats: &[vk::SurfaceFormatKHR],
+) -> bool {
+    color_space == vk::ColorSpaceKHR::EXTENDED_SRGB_LINEAR_EXT
+        && formats
+            .iter()
+            .any(|f| f.format == format && f.color_space == vk::ColorSpaceKHR::PASS_THROUGH_EXT)
+}
+
 /// Validates and assembles `VkSwapchainCreateInfoKHR` (plus optional alias format list).
 pub(super) fn plan_swapchain_create(
     surface: vk::SurfaceKHR,
@@ -566,6 +579,21 @@ mod tests {
             assert!(!take_presented_image(&mask, oob, true));
         }
         assert_eq!(mask.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn window_tags_only_linear_light_the_driver_presents_untagged() {
+        use vk::{ColorSpaceKHR as CS, Format as F};
+        let sf = |format, color_space| vk::SurfaceFormatKHR { format, color_space };
+        let formats = [
+            sf(F::R16G16B16A16_SFLOAT, CS::EXTENDED_SRGB_LINEAR_EXT),
+            sf(F::R16G16B16A16_SFLOAT, CS::PASS_THROUGH_EXT),
+            sf(F::B8G8R8A8_SRGB, CS::SRGB_NONLINEAR),
+        ];
+        assert!(takes_window_tag(F::R16G16B16A16_SFLOAT, CS::EXTENDED_SRGB_LINEAR_EXT, &formats));
+        assert!(!takes_window_tag(F::R16G16B16A16_SFLOAT, CS::EXTENDED_SRGB_LINEAR_EXT, &formats[..1]));
+        assert!(!takes_window_tag(F::B8G8R8A8_SRGB, CS::EXTENDED_SRGB_LINEAR_EXT, &formats));
+        assert!(!takes_window_tag(F::B8G8R8A8_SRGB, CS::SRGB_NONLINEAR, &formats));
     }
 
     #[test]

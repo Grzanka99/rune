@@ -4,7 +4,7 @@
 //! Wayland surface creation never `.expect()` panics when `vkCreateWaylandSurfaceKHR` fails.
 
 use core::time::Duration;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use super::vk_ffi as vk;
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
@@ -36,12 +36,14 @@ enum SurfaceDestroyer {
 pub(crate) struct VulkanSurfaceHandle {
     pub(crate) raw: vk::SurfaceKHR,
     pub(crate) is_wayland: bool,
+    /// Set when the window describes linear light to the compositor itself.
+    pub(crate) linear_tagger: OnceLock<crate::LinearTagger>,
     destroy: SurfaceDestroyer,
 }
 
 impl VulkanSurfaceHandle {
     pub(crate) fn new(instance: Arc<VulkanInstanceShared>, raw: vk::SurfaceKHR, is_wayland: bool) -> Self {
-        Self { raw, is_wayland, destroy: SurfaceDestroyer::Live { instance } }
+        Self { raw, is_wayland, linear_tagger: OnceLock::new(), destroy: SurfaceDestroyer::Live { instance } }
     }
 
     #[cfg(test)]
@@ -49,7 +51,7 @@ impl VulkanSurfaceHandle {
         raw: vk::SurfaceKHR,
         on_drop: impl FnOnce(vk::SurfaceKHR) + Send + Sync + 'static,
     ) -> Self {
-        Self { raw, is_wayland: false, destroy: SurfaceDestroyer::Hook(Some(Box::new(on_drop))) }
+        Self { raw, is_wayland: false, linear_tagger: OnceLock::new(), destroy: SurfaceDestroyer::Hook(Some(Box::new(on_drop))) }
     }
 }
 
@@ -108,7 +110,7 @@ enum PromoteStep {
 /// Direct Vulkan window surface (`VkSurfaceKHR`) with its current lifecycle state.
 pub struct VulkanSurface {
     instance: Arc<VulkanInstanceShared>,
-    surface_handle: Arc<VulkanSurfaceHandle>,
+    pub(crate) surface_handle: Arc<VulkanSurfaceHandle>,
     /// Serializes swapchain creation, reconfiguration, unconfiguration, and `Occluded -> Active`
     /// promotion so competing `VkSwapchainKHR`s cannot be created for the same `VkSurfaceKHR`
     /// (`VUID-VkSwapchainCreateInfoKHR-surface-01270`). Strictly ordered outside `state` and never
@@ -516,6 +518,9 @@ impl VulkanSurface {
         .into_active();
         if let Some(sc) = old.as_ref() {
             sc.retire_now();
+        }
+        if let Some(tag) = self.surface_handle.linear_tagger.get() {
+            tag(false);
         }
         drop(_cfg);
         retire_displaced_swapchain(old);

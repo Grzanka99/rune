@@ -38,6 +38,8 @@ use crate::unix::EventSink;
 use crate::unix::poll_loop::{TimerId, TimerQueue};
 use crate::window::{AsyncRequestSerial, WindowId};
 
+#[cfg(feature = "wayland-full")]
+use super::color::ColorManager;
 use super::cursor::apply_pointer_cursor;
 use super::output::{OutputData, OutputInfo, remove_monitor, same_output, upsert_monitor};
 #[cfg(feature = "wayland-full")]
@@ -97,6 +99,8 @@ pub(crate) struct WaylandState {
     pub(crate) viewporter: Option<WpViewporter>,
     pub(crate) cursor_shape_manager: Option<WpCursorShapeManagerV1>,
     #[cfg(feature = "wayland-full")]
+    pub(crate) color_manager: Option<ColorManager>,
+    #[cfg(feature = "wayland-full")]
     pub(crate) pointer_constraints: Option<ZwpPointerConstraintsV1>,
     #[cfg(feature = "wayland-full")]
     pub(crate) pointer_warp: Option<WpPointerWarpV1>,
@@ -139,6 +143,8 @@ impl WaylandState {
             fractional_scale_manager: None,
             viewporter: None,
             cursor_shape_manager: None,
+            #[cfg(feature = "wayland-full")]
+            color_manager: None,
             #[cfg(feature = "wayland-full")]
             pointer_constraints: None,
             #[cfg(feature = "wayland-full")]
@@ -489,6 +495,11 @@ impl Dispatch<WlRegistry, ()> for WaylandState {
                 }
                 "wp_cursor_shape_manager_v1" => {
                     state.cursor_shape_manager = Some(registry.bind(name, version.min(1), qh, ()));
+                }
+                #[cfg(feature = "wayland-full")]
+                "wp_color_manager_v1" => {
+                    state.color_manager =
+                        Some(ColorManager::new(registry.bind(name, version.min(1), qh, ())));
                 }
                 #[cfg(feature = "wayland-full")]
                 "zwp_pointer_constraints_v1" => {
